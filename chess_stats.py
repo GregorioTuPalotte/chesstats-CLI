@@ -1,11 +1,29 @@
 #!/usr/bin/env python3
 import argparse
+import json
 import os
+from pathlib import Path
 import sys
 import requests
 
 API_BASE = "https://api.chess.com/pub"
 HEADERS = {"User-Agent": "ChessCliStats/1.0 (https://github.com/tu_usuario/chess-cli-stats)"}
+CONFIG_PATH = Path.home() / ".config" / "chess-cli-stats" / "config.json"
+
+
+def load_default_user() -> str:
+    env_user = os.getenv("CHESS_USER", "").strip()
+    if env_user:
+        return env_user
+
+    if CONFIG_PATH.is_file():
+        try:
+            data = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+            return str(data.get("default_user", "")).strip()
+        except (OSError, json.JSONDecodeError):
+            return ""
+
+    return ""
 
 
 def fetch_stats(username: str) -> dict | None:
@@ -38,7 +56,7 @@ def print_user_stats(username: str, data: dict) -> None:
 
 
 def main() -> None:
-    default_user = os.getenv("CHESS_USER", "").strip()
+    default_user = load_default_user()
 
     parser = argparse.ArgumentParser(description="Muestra stats de Chess.com en la terminal.")
     parser.add_argument(
@@ -52,7 +70,7 @@ def main() -> None:
     parser.add_argument(
         "--only-friends",
         action="store_true",
-        help="Muestra solo los usuarios pasados con -f y omite CHESS_USER",
+        help="Muestra solo los usuarios pasados con -f y omite el usuario por defecto",
     )
     args = parser.parse_args()
 
@@ -61,12 +79,11 @@ def main() -> None:
         raw_targets.append(default_user)
     raw_targets.extend(args.friends)
 
-    # Deduplica manteniendo el orden y normalizando a minúsculas
     targets = list(dict.fromkeys(u.strip().lower() for u in raw_targets if u.strip()))
 
     if not targets:
         print(
-            "No hay usuarios para consultar. Define CHESS_USER o pasa usuarios con -f <usuario>.",
+            "No hay usuarios para consultar. Define CHESS_USER, crea config.json o pasa -f <usuario>.",
             file=sys.stderr,
         )
         sys.exit(1)
