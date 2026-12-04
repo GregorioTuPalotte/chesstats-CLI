@@ -1,8 +1,8 @@
+#!/usr/bin/env python3
 import argparse
+import os
 import sys
 import requests
-from rich.console import Console
-from rich.table import Table
 
 API_BASE = "https://api.chess.com/pub"
 HEADERS = {"User-Agent": "ChessCliStats/1.0 (https://github.com/tu_usuario/chess-cli-stats)"}
@@ -14,70 +14,72 @@ def fetch_stats(username: str) -> dict | None:
     try:
         resp = requests.get(url, headers=HEADERS, timeout=10)
     except requests.RequestException as exc:
-        print(f"[red]Error de red con {clean_user}: {exc}[/red]")
+        print(f"Error de red con {clean_user}: {exc}", file=sys.stderr)
         return None
 
     if resp.status_code == 404:
-        print(f"[yellow]Usuario no encontrado: {clean_user}[/yellow]")
+        print(f"Usuario no encontrado: {clean_user}", file=sys.stderr)
         return None
     if resp.status_code == 429:
-        print("[red]Límite de peticiones alcanzado (429). Intenta más tarde.[/red]")
+        print("Límite de peticiones alcanzado (429). Intenta más tarde.", file=sys.stderr)
         return None
     if resp.status_code != 200:
-        print(f"[red]Error HTTP {resp.status_code} para {clean_user}[/red]")
+        print(f"Error HTTP {resp.status_code} para {clean_user}", file=sys.stderr)
         return None
 
     return resp.json()
 
 
-def get_rating(data: dict, mode: str) -> int | None:
-    return data.get(mode, {}).get("last", {}).get("rating")
+def print_user_stats(username: str, data: dict) -> None:
+    rapid = data.get("chess_rapid", {}).get("last", {}).get("rating", "-")
+    blitz = data.get("chess_blitz", {}).get("last", {}).get("rating", "-")
+    bullet = data.get("chess_bullet", {}).get("last", {}).get("rating", "-")
+    print(f"{username:<18} Rapid: {str(rapid):<5} | Blitz: {str(blitz):<5} | Bullet: {str(bullet):<5}")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Consulta stats de Chess.com en terminal.")
-    parser.add_argument("users", nargs="+", help="Usernames de Chess.com")
+    default_user = os.getenv("CHESS_USER", "").strip()
+
+    parser = argparse.ArgumentParser(description="Muestra stats de Chess.com en la terminal.")
     parser.add_argument(
-        "--sort",
-        choices=["rapid", "blitz", "bullet"],
-        default="rapid",
-        help="Ritmo por el cual ordenar la tabla",
+        "-f",
+        "--friend",
+        nargs="+",
+        dest="friends",
+        default=[],
+        help="Usuario(s) adicional(es) a consultar",
+    )
+    parser.add_argument(
+        "--only-friends",
+        action="store_true",
+        help="Muestra solo los usuarios pasados con -f y omite CHESS_USER",
     )
     args = parser.parse_args()
 
-    console = Console()
-    rows = []
+    raw_targets = []
+    if default_user and not args.only_friends:
+        raw_targets.append(default_user)
+    raw_targets.extend(args.friends)
 
-    for user in args.users:
-        data = fetch_stats(user)
-        if not data:
-            continue
-        rapid = get_rating(data, "chess_rapid")
-        blitz = get_rating(data, "chess_blitz")
-        bullet = get_rating(data, "chess_bullet")
-        rows.append((user, rapid, blitz, bullet))
+    # Deduplica manteniendo el orden y normalizando a minúsculas
+    targets = list(dict.fromkeys(u.strip().lower() for u in raw_targets if u.strip()))
 
-    if not rows:
+    if not targets:
+        print(
+            "No hay usuarios para consultar. Define CHESS_USER o pasa usuarios con -f <usuario>.",
+            file=sys.stderr,
+        )
         sys.exit(1)
 
-    sort_index = {"rapid": 1, "blitz": 2, "bullet": 3}[args.sort]
-    rows.sort(key=lambda item: item[sort_index] if item[sort_index] is not None else -1, reverse=True)
+    printed = 0
+    for user in targets:
+        data = fetch_stats(user)
+        if data:
+            print_user_stats(user, data)
+            printed += 1
 
-    table = Table(title="Chess.com Stats")
-    table.add_column("Jugador", style="cyan bold")
-    table.add_column("Rapid", justify="right")
-    table.add_column("Blitz", justify="right")
-    table.add_column("Bullet", justify="right")
-
-    for user, rapid, blitz, bullet in rows:
-        table.add_row(
-            user,
-            str(rapid) if rapid is not None else "-",
-            str(blitz) if blitz is not None else "-",
-            str(bullet) if bullet is not None else "-",
-        )
-
-    console.print(table)
+    if printed == 0:
+        sys.exit(1)
 
 
 if __name__ == "__main__":
