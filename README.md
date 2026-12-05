@@ -16,8 +16,8 @@ A lightweight, cross-platform command-line tool written in Python to fetch and d
 * **Git** *(optional, only required if cloning the repository instead of downloading a ZIP archive)*
 
 # Quickest way to install
-Download the script, go to the directory where it is and run "python chess_stats.py" 
-If you are on windows follow the complete installation guide below, even there is surely a more direct way to install it on windows this is the recommended.
+Download the script, go to the directory where it is and run "python chess_stats.py" .
+If you are on windows follow the complete installation guide below, surely there is a more direct way to install it on windows this is the recommended.
 
 ---
 
