@@ -4,8 +4,8 @@ See you chess.com stats on your terminal.
 ## Motivation and purpose
 The purpose of this is more for my lazy bum that doesn't want to open Firefox and check my stats there and I thought that I'd rather enjoy looking at them raw in my terminal with one command, and for sure somebody else thinks the same, so for them to not vibe-code it, I did it for them.
 
-# More detailed description
-A lightweight, cross-platform command-line tool written in Python to fetch and display Chess.com player ratings (`Rapid`, `Blitz`, and `Bullet`) directly in your terminal.
+## More detailed description
+A lightweight, cross-platform command-line tool written in Python to fetch and display Chess.com player ratings (`Rapid`, `Blitz`, and `Bullet`) and league position directly in your terminal.
 
 ## Requirements
 * **Python 3.9 or higher**
