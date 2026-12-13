@@ -1,9 +1,6 @@
 # chesstats-CLI
 See you chess.com stats on your terminal.
 
-## Quick aclaration
-Both scripts works like expected but chess_stats_py3_9_and_below.py is made for python 3.9.10 for older Slackware Linux systems, anyway you can use it with the most recent version of python with no problem, is just made for it to work on my current Slackware setup.
-
 ## Motivation and purpose
 The purpose of this is more for my lazy bum that doesn't want to open Firefox and check my stats there and I thought that I'd rather enjoy looking at them raw in my terminal with one command, and for sure somebody else thinks the same, so for them to not vibe-code it, I did it for them.
 
