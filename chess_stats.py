@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -11,7 +12,7 @@ from typing import Optional
 import requests
 
 API_BASE = "https://api.chess.com/pub"
-HEADERS = {"User-Agent": "ChessCliStats/1.1 (https://github.com/tu_usuario/chess-cli-stats)"}
+HEADERS = {"User-Agent": "ChessCliStats/1.2 (https://github.com/tu_usuario/chess-cli-stats)"}
 CONFIG_PATH = Path.home() / ".config" / "chess-cli-stats" / "config.json"
 
 
@@ -30,9 +31,9 @@ def load_default_user() -> str:
     return ""
 
 
-def fetch_json(url: str, clean_user: str) -> Optional[dict]:
+def fetch_json(session: requests.Session, url: str, clean_user: str) -> Optional[dict]:
     try:
-        resp = requests.get(url, headers=HEADERS, timeout=10)
+        resp = session.get(url, timeout=10)
     except requests.RequestException as exc:
         print(f"Error de red con {clean_user}: {exc}", file=sys.stderr)
         return None
@@ -50,14 +51,17 @@ def fetch_json(url: str, clean_user: str) -> Optional[dict]:
     return resp.json()
 
 
-def fetch_player_data(username: str) -> Optional[tuple[dict, dict]]:
+def fetch_player_data(session: requests.Session, username: str) -> Optional[tuple[str, dict, dict]]:
     clean_user = username.strip().lower()
-    stats = fetch_json(f"{API_BASE}/player/{clean_user}/stats", clean_user)
-    if not stats:
-        return None
+    with ThreadPoolExecutor(max_workers=2) as sub_pool:
+        stats_future = sub_pool.submit(fetch_json, session, f"{API_BASE}/player/{clean_user}/stats", clean_user)
+        profile_future = sub_pool.submit(fetch_json, session, f"{API_BASE}/player/{clean_user}", clean_user)
+        stats = stats_future.result()
+        if not stats:
+            return None
+        profile = profile_future.result() or {}
 
-    profile = fetch_json(f"{API_BASE}/player/{clean_user}", clean_user) or {}
-    return stats, profile
+    return clean_user, stats, profile
 
 
 def print_user_stats(username: str, stats: dict, profile: dict) -> None:
@@ -88,6 +92,11 @@ def main() -> None:
         action="store_true",
         help="Muestra solo los usuarios pasados con -f y omite el usuario por defecto",
     )
+    parser.add_argument(
+        "--no-league",
+        action="store_true",
+        help="Omite la consulta de liga para ahorrar una petición HTTP por jugador",
+    )
     args = parser.parse_args()
 
     raw_targets = []
@@ -105,12 +114,22 @@ def main() -> None:
         sys.exit(1)
 
     printed = 0
-    for user in targets:
-        result = fetch_player_data(user)
-        if result:
-            stats, profile = result
-            print_user_stats(user, stats, profile)
-            printed += 1
+    with requests.Session() as session:
+        session.headers.update(HEADERS)
+
+        def worker(user: str) -> Optional[tuple[str, dict, dict]]:
+            if args.no_league:
+                stats = fetch_json(session, f"{API_BASE}/player/{user}/stats", user)
+                return (user, stats, {}) if stats else None
+            return fetch_player_data(session, user)
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            # pool.map mantiene el mismo orden en que pasaste los usuarios
+            for result in pool.map(worker, targets):
+                if result:
+                    clean_user, stats, profile = result
+                    print_user_stats(clean_user, stats, profile)
+                    printed += 1
 
     if printed == 0:
         sys.exit(1)
