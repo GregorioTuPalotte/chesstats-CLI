@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
+from __future__ import annotations
+
 import argparse
 import json
 import os
 from pathlib import Path
 import sys
+from typing import Optional
+
 import requests
 
 API_BASE = "https://api.chess.com/pub"
@@ -26,7 +30,7 @@ def load_default_user() -> str:
     return ""
 
 
-def fetch_stats(username: str) -> dict | None:
+def fetch_stats(username: str) -> Optional[dict]:
     clean_user = username.strip().lower()
     url = f"{API_BASE}/player/{clean_user}/stats"
     try:
